@@ -46,11 +46,11 @@ ULTH is a comprehensive Linux security incident response tool designed for DFIR 
 git clone https://github.com/gh4reeb/ULTH.git
 cd ULTH
 
+# Make executable if needed
+chmod +x ulth
+
 # Run the scanner
 ./ulth
-
-# Or run tests
-./tests/run_tests.sh
 ```
 
 ## 📊 What Gets Scanned
@@ -100,9 +100,10 @@ ULTH/
 ├── rules/                  # Configuration
 │   ├── whitelist.conf     # Whitelisted system accounts
 │   └── iocs.json          # IOC rules with MITRE ATT&CK
+├── reports/               # Scan reports (persistent)
 ├── plugins/               # Optional tools
-├── tests/                 # Test suite
-└── ARCHITECTURE.md        # Detailed architecture docs
+├── README.md              # This file
+└── LICENSE                # MIT License
 ```
 
 ## 🔍 Example Findings
@@ -125,7 +126,7 @@ ULTH/
 
 ## 📋 Report Formats
 
-ULTH generates reports in multiple formats:
+ULTH generates reports in multiple formats, saved to the `reports/` directory:
 
 1. **Terminal**: Real-time output with color coding
 2. **JSON**: Machine-readable for automation and correlation
@@ -137,6 +138,8 @@ All reports include:
 - Detailed findings with evidence
 - Recommendations for each finding
 - MITRE ATT&CK technique mappings
+
+Reports are automatically preserved after scan completion in the `reports/` directory for review and archival.
 
 ## 🛡️ False Positive Reduction
 
@@ -203,7 +206,7 @@ Options:
 
 - **Scan Time**: 10-30 seconds (most systems)
 - **Memory Usage**: < 50MB
-- **Disk Usage**: ~5MB temporary (cleaned up automatically)
+- **Report Location**: `./reports/` directory
 - **CPU Impact**: Minimal (mostly I/O bound)
 - **Network Impact**: None (unless internet connectivity checked)
 
@@ -217,25 +220,13 @@ Options:
 
 ## 📚 Documentation
 
-- **[ARCHITECTURE.md](ARCHITECTURE.md)** - Detailed module documentation
-- **[tests/README.md](tests/README.md)** - Test framework documentation
-- **[lib/README.md](lib/README.md)** - Library module reference
-
-## 🐛 Testing
+For detailed information about ULTH components and functionality, see the built-in help:
 
 ```bash
-# Run all tests
-./tests/run_tests.sh
-
-# Verbose output
-./tests/run_tests.sh --verbose
-
-# Unit tests only
-./tests/run_tests.sh --unit
-
-# Integration tests only
-./tests/run_tests.sh --integration
+./ulth --help
+./ulth --version
 ```
+
 
 ## 📝 License
 
@@ -274,5 +265,5 @@ Contributions are welcome! Please:
 **ULTH v2.0** - Professional Linux Incident Response  
 *Making threat hunting fast, accurate, and actionable*
 
-Last Updated: 2024-01-15  
+Last Updated: 2026-07-13  
 Status: Production Ready ✓
