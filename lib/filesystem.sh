@@ -2,178 +2,222 @@
 # ==============================================================================
 # ULTH Filesystem Module
 # ==============================================================================
-# Detects suspicious files, web shells, and permission anomalies
-
-# ==============================================================================
-# FILESYSTEM SCANNING
+# Checks for hidden files/dirs in /tmp, world-writable executables, SUID/SGID,
+# capabilities, executables in temp dirs, recently modified binaries,
+# unexpected ELF files in writable areas, and scripts in tmp.
 # ==============================================================================
 
 scan_filesystem() {
-    section_header "Scanning Filesystem"
-
-    scan_web_shells
-    scan_suid_binaries
-    scan_world_writable
-    scan_tmp_execution
+  section_header "Filesystem Analysis"
+  find_hidden_files_in_tmp
+  find_hidden_dirs_in_tmp
+  find_world_writable_executables
+  find_suid_files
+  find_sgid_files
+  find_capabilities
+  find_tmp_executables
+  find_recently_modified_binaries
+  find_unexpected_elf_in_writable
+  find_scripts_in_tmp
 }
 
-# ==============================================================================
-# WEB SHELL DETECTION
-# ==============================================================================
+# -----------------------------------------------------------------------------
+# Sub-checks
+# -----------------------------------------------------------------------------
 
-scan_web_shells() {
-    sub_header "Detecting Web Shells"
-
-    # Define web root directories to scan
-    local web_dirs=(
-        /var/www
-        /srv/www
-        /srv/http
-        /var/www/html
-        /home/*/public_html
-        /opt/html
-    )
-
-    # Common web shell indicators
-    local web_extensions=("php" "asp" "aspx" "jsp" "jspx")
-
-    for web_dir in "${web_dirs[@]}"; do
-        [[ ! -d "$web_dir" ]] && continue
-
-        for ext in "${web_extensions[@]}"; do
-            # Find recent files in web directories
-            while IFS= read -r file; do
-                [[ -z "$file" ]] && continue
-
-                # Check file size (unusually small files can be indicators)
-                if [[ -f "$file" ]]; then
-                    local file_size
-                    file_size=$(stat -f%z "$file" 2>/dev/null || stat -c%s "$file" 2>/dev/null || echo 0)
-
-                    if [[ $file_size -lt 1000 ]] && [[ $file_size -gt 0 ]]; then
-                        # Check for shell execution patterns
-                        if grep -q "system\|exec\|passthru\|shell_exec\|eval\|assert" "$file" 2>/dev/null; then
-                            add_finding "CRITICAL" "High" "Web Shell" \
-                                "Suspected web shell in web root" \
-                                "Small $ext file with execution functions" \
-                                "file=$file size=$file_size" \
-                                "Remove file immediately, review access logs" \
-                                "T1505.003"
-                        fi
-                    fi
-                fi
-
-            done < <(find "$web_dir" -name "*.$ext" -type f 2>/dev/null | head -50)
-        done
-    done
+find_hidden_files_in_tmp() {
+  sub_header "Hidden Files in Sensitive Locations"
+  local file
+  while IFS= read -r file; do
+    [[ -z "${file}" ]] && continue
+    add_finding "MEDIUM" "Medium" "Filesystem" \
+      "Hidden file in temporary directory: ${file}" \
+      "Hidden files in /tmp, /var/tmp, /dev/shm are often used by attackers to hide payloads." \
+      "Verify this file is legitimate." \
+      "T1564.001"
+  done < <(find /tmp /var/tmp /dev/shm -name '.*' -type f 2>/dev/null | head -30)
 }
 
-# ==============================================================================
-# SUID BINARY DETECTION
-# ==============================================================================
-
-scan_suid_binaries() {
-    sub_header "Scanning SUID Binaries"
-
-    # Find recently modified SUID binaries
-    while IFS= read -r file; do
-        [[ -z "$file" ]] && continue
-
-        local file_user
-        file_user=$(stat -c %U "$file" 2>/dev/null || stat -f %Su "$file" 2>/dev/null || echo "unknown")
-
-        # Check if SUID binary is owned by non-root
-        if [[ "$file_user" != "root" ]]; then
-            add_finding "MEDIUM" "Medium" "File Permission" \
-                "SUID binary not owned by root" \
-                "SUID bit set on binary owned by non-root user" \
-                "file=$file owner=$file_user" \
-                "Review and remove SUID bit if not authorized" \
-                "T1548"
-        fi
-
-        # Check for SUID binaries in unusual locations
-        if [[ "$file" =~ /tmp/|/var/tmp/|/dev/shm/ ]]; then
-            add_finding "HIGH" "High" "File Permission" \
-                "SUID binary in temporary directory" \
-                "SUID binary found in /tmp or similar" \
-                "file=$file" \
-                "Remove immediately, investigate source" \
-                "T1548"
-        fi
-
-    done < <(find / -perm -4000 -type f 2>/dev/null | head -100)
+find_hidden_dirs_in_tmp() {
+  sub_header "Hidden Directories in Sensitive Locations"
+  local dir
+  while IFS= read -r dir; do
+    [[ -z "${dir}" ]] && continue
+    add_finding "MEDIUM" "Medium" "Filesystem" \
+      "Hidden directory in temporary directory: ${dir}" \
+      "Hidden directories may contain dropped tools or data." \
+      "Verify this directory is legitimate." \
+      "T1564.001"
+  done < <(find /tmp /var/tmp /dev/shm -name '.*' -type d 2>/dev/null | head -20)
 }
 
-# ==============================================================================
-# WORLD-WRITABLE FILES
-# ==============================================================================
-
-scan_world_writable() {
-    sub_header "Finding World-Writable Files in System Directories"
-
-    local critical_dirs=(
-        /etc
-        /usr/bin
-        /usr/sbin
-        /bin
-        /sbin
-        /boot
-    )
-
-    for dir in "${critical_dirs[@]}"; do
-        [[ ! -d "$dir" ]] && continue
-
-        while IFS= read -r file; do
-            [[ -z "$file" ]] && continue
-
-            if [[ -f "$file" && -w "$file" ]]; then
-                add_finding "HIGH" "High" "File Permission" \
-                    "World-writable file in system directory" \
-                    "World-writable permissions on system file" \
-                    "file=$file perms=$(stat -c %a $file 2>/dev/null || stat -f %A $file 2>/dev/null)" \
-                    "Restrict file permissions immediately" \
-                    "T1098"
-            fi
-
-        done < <(find "$dir" -perm -002 -type f 2>/dev/null | head -50)
-    done
+find_world_writable_executables() {
+  sub_header "World-Writable Executables"
+  local file
+  while IFS= read -r file; do
+    [[ -z "${file}" ]] && continue
+    add_finding "HIGH" "High" "Filesystem" \
+      "World-writable executable: ${file}" \
+      "World-writable binaries can be overwritten by attackers to escalate privileges." \
+      "Remove world-write permission from executables." \
+      "T1574.010"
+  done < <(find / -xdev -type f -perm -002 -executable 2>/dev/null | head -50)
 }
 
-# ==============================================================================
-# /TMP EXECUTION DETECTION
-# ==============================================================================
-
-scan_tmp_execution() {
-    sub_header "Detecting Executables in Temporary Directories"
-
-    local tmp_dirs=(/tmp /var/tmp /dev/shm)
-
-    for tmp_dir in "${tmp_dirs[@]}"; do
-        [[ ! -d "$tmp_dir" ]] && continue
-
-        while IFS= read -r file; do
-            [[ -z "$file" ]] && continue
-
-            if [[ -x "$file" ]]; then
-                # Skip common temporary files
-                if [[ ! "$file" =~ \.(tmp|lock|pid)$ ]]; then
-                    add_finding "MEDIUM" "Medium" "File Execution" \
-                        "Executable in temporary directory" \
-                        "Executable file found in $tmp_dir" \
-                        "file=$file" \
-                        "Review and remove unauthorized executable" \
-                        "T1036.003"
-                fi
-            fi
-
-        done < <(find "$tmp_dir" -type f 2>/dev/null | head -50)
-    done
+find_suid_files() {
+  sub_header "SUID Files"
+  local suid_files
+  suid_files="$(find / -xdev -type f -perm -4000 2>/dev/null | sort)" || true
+  {
+    echo "  SUID files:"
+    echo "${suid_files}"
+  } >> "${ULTH_CACHE_MODULES}"
+  local file
+  while IFS= read -r file; do
+    [[ -z "${file}" ]] && continue
+    case "$(basename "${file}")"
+        in bash|sh|zsh|ksh|csh|tcsh|dash|python*|perl*|ruby*|php*|nc|ncat|nmap|vim*|less|more|find|xargs|env|cp|mv|ln|chmod|chown|chgrp|mkdir|rm|touch|cat|tee|dd|tar|gzip|bzip2|zip|unzip|awk|sed|gawk|ed|pico|nano)
+      add_finding "CRITICAL" "High" "Filesystem" \
+        "Unusual SUID binary: ${file}" \
+        "These binaries should not normally be SUID." \
+        "SUID shells or editors are powerful privesc vectors." \
+        "Investigate immediately. Remove SUID if not required." \
+        "T1548.001"
+      ;;
+    esac
+  done <<< "${suid_files}"
 }
 
-# Export functions
+find_sgid_files() {
+  sub_header "SGID Files"
+  local sgid_files
+  sgid_files="$(find / -xdev -type f -perm -2000 2>/dev/null | sort)" || true
+  local file
+  while IFS= read -r file; do
+    [[ -z "${file}" ]] && continue
+    case "$(basename "${file}")" in
+      bash|sh|python*|perl*|ruby*|php*|nc|vim*|less|more)
+        add_finding "HIGH" "High" "Filesystem" \
+          "Unusual SGID binary: ${file}" \
+          "SGID on these binaries is unusual and risky." \
+          "Investigate this SGID binary." \
+          "T1548.001"
+        ;;
+    esac
+  done <<< "${sgid_files}"
+}
+
+find_capabilities() {
+  sub_header "File Capabilities"
+  if ! cmd_exists getcap; then
+    debug "getcap not available — skipping capabilities check"
+    return 0
+  fi
+  local cap_files
+  cap_files="$(getcap -r / 2>/dev/null | head -100)" || true
+  {
+    echo "  Capabilities:"
+    echo "${cap_files}"
+  } >> "${ULTH_CACHE_MODULES}"
+  local line
+  while IFS= read -r line; do
+    [[ -z "${line}" ]] && continue
+    if echo "${line}" | grep -qiE '(cap_setuid|cap_setgid|cap_dac_override|cap_dac_read_search|cap_net_raw|cap_net_admin|cap_sys_admin|cap_sys_ptrace|cap_sys_boot)'; then
+      local fname
+      fname="$(echo "${line}" | awk '{print $1}')"
+      case "$(basename "${fname}")" in
+        ping|ping6|arping|capsh|getcap|setcap|docker*|containerd*|runc|ceph*)
+          debug "Known capability usage: ${fname}"
+          ;;
+        *)
+          add_finding "MEDIUM" "Medium" "Filesystem" \
+            "Notable file capability: ${line}" \
+            "Privileged capabilities can bypass normal access controls." \
+            "Verify this capability is authorized." \
+            "T1548.001"
+          ;;
+      esac
+    fi
+  done <<< "${cap_files}"
+}
+
+find_tmp_executables() {
+  sub_header "Executables in Temporary Directories"
+  local file
+  while IFS= read -r file; do
+    [[ -z "${file}" ]] && continue
+    add_finding "HIGH" "High" "Filesystem" \
+      "Executable in temporary directory: ${file}" \
+      "Executables in tmp dirs are a strong indicator of malicious activity." \
+      "Investigate and remove unauthorized executables." \
+      "T1105"
+  done < <(find /tmp /var/tmp /dev/shm -type f -executable 2>/dev/null | head -30)
+}
+
+find_recently_modified_binaries() {
+  sub_header "Recently Modified Binaries"
+  local file
+  while IFS= read -r file; do
+    [[ -z "${file}" ]] && continue
+    local pkg_info=""
+    if [[ -n "${PKG_MANAGER:-}" ]]; then
+      case "${PKG_MANAGER}" in
+        apt) pkg_info="$(dpkg -S "${file}" 2>/dev/null | head -1)" || true ;;
+        dnf|yum) pkg_info="$(rpm -qf "${file}" 2>/dev/null)" || true ;;
+        pacman) pkg_info="$(pacman -Qo "${file}" 2>/dev/null)" || true ;;
+      esac
+    fi
+    add_finding "LOW" "Low" "Filesystem" \
+      "Recently modified binary: ${file}" \
+      "Package: ${pkg_info}" \
+      "Recently modified system binaries may indicate tampering or unauthorized updates." \
+      "Verify this binary was intentionally updated." \
+      "T1574.001"
+  done < <(find /usr/bin /usr/sbin /usr/local/bin /usr/local/sbin /bin /sbin \
+    -type f -executable -mtime -7 2>/dev/null | head -50)
+}
+
+find_unexpected_elf_in_writable() {
+  sub_header "Unexpected ELF Files in User Writable Areas"
+  # ELF shared libraries in writable locations
+  local file
+  while IFS= read -r file; do
+    [[ -z "${file}" ]] && continue
+    if file "${file}" 2>/dev/null | grep -q 'ELF'; then
+      add_finding "HIGH" "High" "Filesystem" \
+        "ELF shared library in writable location: ${file}" \
+        "Malicious shared libraries can hijack application execution." \
+        "Investigate immediately." \
+        "T1574.006"
+    fi
+  done < <(find /tmp /var/tmp /dev/shm /home -type f -name '*.so' -o -name '*.so.*' 2>/dev/null | head -30)
+  # Any ELF files in temp directories (except common log/pid files)
+  local elf_hidden
+  elf_hidden="$(find /tmp /var/tmp /dev/shm -type f ! -name '*.txt' ! -name '*.log' ! -name '*.pid' \
+    -exec file {} \; 2>/dev/null | grep 'ELF' | head -20)" || true
+  local line
+  while IFS= read -r line; do
+    [[ -z "${line}" ]] && continue
+    add_finding "HIGH" "High" "Filesystem" \
+      "ELF file in temporary directory" \
+      "${line}" \
+      "ELF files in tmp are suspicious and may be payloads." \
+      "Investigate this ELF file." \
+      "T1105"
+  done <<< "${elf_hidden}"
+}
+
+find_scripts_in_tmp() {
+  sub_header "Scripts in Writable Directories"
+  local file
+  while IFS= read -r file; do
+    [[ -z "${file}" ]] && continue
+    add_finding "HIGH" "High" "Filesystem" \
+      "Script in temporary directory: ${file}" \
+      "Scripts in tmp are often used as download-and-execute payloads." \
+      "Investigate this script file." \
+      "T1059.004"
+  done < <(find /tmp /var/tmp /dev/shm -type f \( -name '*.sh' -o -name '*.py' -o -name '*.pl' -o -name '*.rb' \) 2>/dev/null | head -20)
+}
+
 export -f scan_filesystem
-export -f scan_web_shells
-export -f scan_suid_binaries
-export -f scan_world_writable
-export -f scan_tmp_execution
