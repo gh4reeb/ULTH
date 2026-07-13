@@ -212,195 +212,183 @@ generate_json_report() {
 
 generate_html_report() {
     local output_file="${ULTH_HTML_REPORT}"
+    local hostname_val
+    hostname_val="$(hostname 2>/dev/null || echo 'unknown')"
+    local scan_date
+    scan_date="$(date '+%Y-%m-%d %H:%M:%S')"
 
-    cat > "$output_file" << 'HTMLEOF'
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ULTH Incident Response Report</title>
-    <style>
-        * { margin: 0; padding: 0; }
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            line-height: 1.6;
-            color: #333;
-            background: #f5f5f5;
-        }
-        .container {
-            max-width: 1000px;
-            margin: 20px auto;
-            padding: 20px;
-            background: white;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
-        header {
-            border-bottom: 3px solid #d32f2f;
-            margin-bottom: 30px;
-            padding-bottom: 20px;
-        }
-        h1 { color: #d32f2f; font-size: 2em; }
-        h2 {
-            color: #1976d2;
-            border-left: 4px solid #1976d2;
-            padding-left: 15px;
-            margin-top: 30px;
-            margin-bottom: 15px;
-        }
-        h3 { color: #424242; margin-top: 15px; margin-bottom: 10px; }
+    {
+        echo "<!DOCTYPE html>"
+        echo "<html lang=\"en\">"
+        echo "<head>"
+        echo "    <meta charset=\"UTF-8\">"
+        echo "    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">"
+        echo "    <title>ULTH Incident Response Report</title>"
+        echo "    <style>"
+        echo "        * { margin: 0; padding: 0; }"
+        echo "        body {"
+        echo "            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;"
+        echo "            line-height: 1.6;"
+        echo "            color: #333;"
+        echo "            background: #f5f5f5;"
+        echo "        }"
+        echo "        .container {"
+        echo "            max-width: 1000px;"
+        echo "            margin: 20px auto;"
+        echo "            padding: 20px;"
+        echo "            background: white;"
+        echo "            border-radius: 8px;"
+        echo "            box-shadow: 0 2px 4px rgba(0,0,0,0.1);"
+        echo "        }"
+        echo "        header {"
+        echo "            border-bottom: 3px solid #d32f2f;"
+        echo "            margin-bottom: 30px;"
+        echo "            padding-bottom: 20px;"
+        echo "        }"
+        echo "        h1 { color: #d32f2f; font-size: 2em; }"
+        echo "        h2 {"
+        echo "            color: #1976d2;"
+        echo "            border-left: 4px solid #1976d2;"
+        echo "            padding-left: 15px;"
+        echo "            margin-top: 30px;"
+        echo "            margin-bottom: 15px;"
+        echo "        }"
+        echo "        h3 { color: #424242; margin-top: 15px; margin-bottom: 10px; }"
+        echo "        .summary {"
+        echo "            display: grid;"
+        echo "            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));"
+        echo "            gap: 15px;"
+        echo "            margin: 20px 0;"
+        echo "        }"
+        echo "        .summary-card {"
+        echo "            background: #f5f5f5;"
+        echo "            padding: 15px;"
+        echo "            border-radius: 5px;"
+        echo "            text-align: center;"
+        echo "            border-left: 4px solid #1976d2;"
+        echo "        }"
+        echo "        .summary-card.critical { border-color: #d32f2f; }"
+        echo "        .summary-card.high { border-color: #f57c00; }"
+        echo "        .summary-card.medium { border-color: #fbc02d; }"
+        echo "        .summary-card h3 { margin: 0 0 5px 0; font-size: 24px; }"
+        echo "        .summary-card p { color: #666; font-size: 12px; }"
+        echo "        .findings { margin-top: 30px; }"
+        echo "        .finding {"
+        echo "            background: #fafafa;"
+        echo "            border-left: 4px solid #1976d2;"
+        echo "            padding: 15px;"
+        echo "            margin: 15px 0;"
+        echo "            border-radius: 4px;"
+        echo "        }"
+        echo "        .finding.critical { border-color: #d32f2f; }"
+        echo "        .finding.high { border-color: #f57c00; }"
+        echo "        .finding.medium { border-color: #fbc02d; }"
+        echo "        .finding.low { border-color: #388e3c; }"
+        echo "        .severity-badge {"
+        echo "            display: inline-block;"
+        echo "            padding: 4px 12px;"
+        echo "            border-radius: 20px;"
+        echo "            font-weight: bold;"
+        echo "            font-size: 12px;"
+        echo "            color: white;"
+        echo "        }"
+        echo "        .severity-badge.critical { background: #d32f2f; }"
+        echo "        .severity-badge.high { background: #f57c00; }"
+        echo "        .severity-badge.medium { background: #fbc02d; color: #000; }"
+        echo "        .severity-badge.low { background: #388e3c; }"
+        echo "        .finding-detail {"
+        echo "            margin: 8px 0;"
+        echo "            padding: 6px;"
+        echo "            background: white;"
+        echo "            border-radius: 3px;"
+        echo "        }"
+        echo "        .finding-detail label {"
+        echo "            font-weight: bold;"
+        echo "            color: #1976d2;"
+        echo "            display: inline-block;"
+        echo "            min-width: 120px;"
+        echo "        }"
+        echo "        .recommendations {"
+        echo "            background: #e3f2fd;"
+        echo "            border-left: 4px solid #1976d2;"
+        echo "            padding: 15px;"
+        echo "            margin: 20px 0;"
+        echo "            border-radius: 4px;"
+        echo "        }"
+        echo "        footer {"
+        echo "            border-top: 1px solid #ddd;"
+        echo "            margin-top: 40px;"
+        echo "            padding-top: 20px;"
+        echo "            text-align: center;"
+        echo "            color: #999;"
+        echo "            font-size: 12px;"
+        echo "        }"
+        echo "    </style>"
+        echo "</head>"
+        echo "<body>"
+        echo "    <div class=\"container\">"
+        echo "        <header>"
+        echo "            <h1>ULTH - Universal Linux Threat Hunter</h1>"
+        echo "            <p>Incident Response and IOC Scanner Report</p>"
+        echo "        </header>"
+        echo "        <section class=\"summary\">"
+        echo "            <div class=\"summary-card critical\"><h3>CRITICAL</h3><p>${ULTH_CRITICAL_COUNT}</p></div>"
+        echo "            <div class=\"summary-card high\"><h3>HIGH</h3><p>${ULTH_HIGH_COUNT}</p></div>"
+        echo "            <div class=\"summary-card medium\"><h3>MEDIUM</h3><p>${ULTH_MEDIUM_COUNT}</p></div>"
+        echo "            <div class=\"summary-card low\"><h3>LOW</h3><p>${ULTH_LOW_COUNT}</p></div>"
+        echo "        </section>"
+        echo "        <h2>Executive Summary</h2>"
+        echo "        <div class=\"finding-detail\"><label>Total Findings:</label> ${ULTH_FINDING_COUNT}</div>"
+        echo "        <div class=\"finding-detail\"><label>Hostname:</label> ${hostname_val}</div>"
+        echo "        <div class=\"finding-detail\"><label>Scan Date:</label> ${scan_date}</div>"
+        echo "        <h2>Findings</h2>"
+        echo "        <div class=\"findings\">"
         
-        .summary {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 15px;
-            margin: 20px 0;
-        }
-        .summary-card {
-            background: #f5f5f5;
-            padding: 15px;
-            border-radius: 5px;
-            text-align: center;
-            border-left: 4px solid #1976d2;
-        }
-        .summary-card.critical { border-color: #d32f2f; }
-        .summary-card.high { border-color: #f57c00; }
-        .summary-card.medium { border-color: #fbc02d; }
-        .summary-card h3 { margin: 0 0 5px 0; font-size: 24px; }
-        .summary-card p { color: #666; font-size: 12px; }
+        if [[ -f "${ULTH_FINDINGS_DB}" && -s "${ULTH_FINDINGS_DB}" ]]; then
+            local finding_num=0
+            while IFS=$'\t' read -r timestamp severity confidence category title description evidence recommendation mitre; do
+                ((finding_num++)) || true
+                local sev_lower
+                sev_lower="$(echo "$severity" | tr '[:upper:]' '[:lower:]')"
+                echo "            <div class=\"finding ${sev_lower}\">"
+                echo "                <div style=\"display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;\">"
+                echo "                    <h3>${title}</h3>"
+                echo "                    <span class=\"severity-badge ${sev_lower}\">${severity}</span>"
+                echo "                </div>"
+                echo "                <div class=\"finding-detail\"><label>Confidence:</label> ${confidence}</div>"
+                echo "                <div class=\"finding-detail\"><label>Category:</label> ${category}</div>"
+                echo "                <div class=\"finding-detail\"><label>Timestamp:</label> ${timestamp}</div>"
+                [[ -n "$description" ]] && echo "                <div class=\"finding-detail\"><label>Description:</label> ${description}</div>"
+                [[ -n "$evidence" ]] && echo "                <div class=\"finding-detail\"><label>Evidence:</label> ${evidence}</div>"
+                [[ -n "$mitre" ]] && echo "                <div class=\"finding-detail\"><label>MITRE ATT&CK:</label> ${mitre}</div>"
+                [[ -n "$recommendation" ]] && echo "                <div class=\"finding-detail\"><label>Recommendation:</label> ${recommendation}</div>"
+                echo "            </div>"
+            done < "${ULTH_FINDINGS_DB}"
+        else
+            echo "            <p style=\"color: #666; font-style: italic;\">No findings detected in this scan.</p>"
+        fi
         
-        .findings {
-            margin-top: 30px;
-        }
-        .finding {
-            background: #fafafa;
-            border-left: 4px solid #1976d2;
-            padding: 15px;
-            margin: 15px 0;
-            border-radius: 4px;
-        }
-        .finding.critical { border-color: #d32f2f; }
-        .finding.high { border-color: #f57c00; }
-        .finding.medium { border-color: #fbc02d; }
-        .finding.low { border-color: #388e3c; }
-        
-        .finding-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 10px;
-        }
-        .severity-badge {
-            display: inline-block;
-            padding: 4px 12px;
-            border-radius: 20px;
-            font-weight: bold;
-            font-size: 12px;
-            color: white;
-        }
-        .severity-badge.critical { background: #d32f2f; }
-        .severity-badge.high { background: #f57c00; }
-        .severity-badge.medium { background: #fbc02d; color: #000; }
-        .severity-badge.low { background: #388e3c; }
-        
-        .finding-detail {
-            margin: 10px 0;
-            padding: 8px;
-            background: white;
-            border-radius: 3px;
-        }
-        .finding-detail label {
-            font-weight: bold;
-            color: #1976d2;
-            display: inline-block;
-            min-width: 120px;
-        }
-        
-        .recommendations {
-            background: #e3f2fd;
-            border-left: 4px solid #1976d2;
-            padding: 15px;
-            margin: 20px 0;
-            border-radius: 4px;
-        }
-        
-        footer {
-            border-top: 1px solid #ddd;
-            margin-top: 40px;
-            padding-top: 20px;
-            text-align: center;
-            color: #999;
-            font-size: 12px;
-        }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <header>
-            <h1>ULTH - Universal Linux Threat Hunter</h1>
-            <p>Incident Response and IOC Scanner Report</p>
-        </header>
+        echo "        </div>"
+        echo "        <div class=\"recommendations\">"
+        echo "            <h2>Recommendations</h2>"
+        echo "            <ul>"
+        echo "                <li>Review all findings in detail</li>"
+        echo "                <li>Correlate findings with security logs</li>"
+        echo "                <li>Perform memory analysis on suspicious processes</li>"
+        echo "                <li>Check related systems for similar indicators</li>"
+        echo "            </ul>"
+        echo "        </div>"
+        echo "        <footer>"
+        echo "            <p>ULTH Report Generator v2.0 | For DFIR and Incident Response</p>"
+        echo "            <p>Report generated: ${scan_date}</p>"
+        echo "        </footer>"
+        echo "    </div>"
+        echo "</body>"
+        echo "</html>"
 
-        <section class="summary">
-            <div class="summary-card critical">
-                <h3>CRITICAL</h3>
-                <p id="critical_count">0</p>
-            </div>
-            <div class="summary-card high">
-                <h3>HIGH</h3>
-                <p id="high_count">0</p>
-            </div>
-            <div class="summary-card medium">
-                <h3>MEDIUM</h3>
-                <p id="medium_count">0</p>
-            </div>
-            <div class="summary-card low">
-                <h3>LOW</h3>
-                <p id="low_count">0</p>
-            </div>
-        </section>
+    } > "$output_file"
 
-        <h2>Executive Summary</h2>
-        <div class="finding-detail">
-            <label>Total Findings:</label> <span id="total_count">0</span>
-        </div>
-        <div class="finding-detail">
-            <label>Hostname:</label> <span id="hostname">Unknown</span>
-        </div>
-        <div class="finding-detail">
-            <label>Scan Date:</label> <span id="scan_date">-</span>
-        </div>
-
-        <h2>Findings</h2>
-        <div class="findings" id="findings_container">
-            <p>Loading findings...</p>
-        </div>
-
-        <div class="recommendations">
-            <h2>Recommendations</h2>
-            <ul id="recommendations_list">
-                <li>Review all findings in detail</li>
-                <li>Correlate findings with security logs</li>
-                <li>Perform memory analysis on suspicious processes</li>
-                <li>Check related systems</li>
-            </ul>
-        </div>
-
-        <footer>
-            <p>ULTH Report Generator v2.0 | For DFIR and Incident Response</p>
-            <p>Report generated: <span id="report_date"></span></p>
-        </footer>
-    </div>
-
-    <script>
-        document.getElementById('report_date').textContent = new Date().toLocaleString();
-    </script>
-</body>
-</html>
-HTMLEOF
-
-    info "HTML report template: $output_file"
+    info "HTML report: $output_file"
 }
 
 # ==============================================================================

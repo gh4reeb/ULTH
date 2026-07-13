@@ -12,9 +12,14 @@ cleanup_temp_files() {
     local exit_code=$?
 
     if [[ -z "${ULTH_KEEP_TEMP:-}" || "${ULTH_KEEP_TEMP}" != "true" ]]; then
+        # Only delete temporary data, NOT reports
         if [[ -n "${ULTH_SCAN_TMPDIR:-}" && -d "${ULTH_SCAN_TMPDIR}" ]]; then
             debug "Cleaning up temporary directory: ${ULTH_SCAN_TMPDIR}"
             rm -rf "${ULTH_SCAN_TMPDIR}" 2>/dev/null || true
+        fi
+        # Ensure reports are preserved
+        if [[ -n "${ULTH_REPORT_DIR:-}" && -d "${ULTH_REPORT_DIR}" ]]; then
+            success "Reports saved to: ${ULTH_REPORT_DIR}"
         fi
     else
         info "Temporary files preserved: ${ULTH_SCAN_TMPDIR}"
@@ -112,20 +117,22 @@ setup_temp_directory() {
 
     export ULTH_SCAN_TMPDIR
 
-    # Create subdirectories
-    mkdir -p "${ULTH_SCAN_TMPDIR}/reports"
+    # Create permanent report directory in script directory
+    export ULTH_REPORT_DIR="${ULTH_SCRIPT_DIR}/reports"
+    mkdir -p "${ULTH_REPORT_DIR}"
+    
+    # Create temporary subdirectories (will be cleaned)
     mkdir -p "${ULTH_SCAN_TMPDIR}/data"
     mkdir -p "${ULTH_SCAN_TMPDIR}/cache"
 
-    # Set up report files
-    export ULTH_REPORT_DIR="${ULTH_SCAN_TMPDIR}/reports"
+    # Set up report files (permanent location)
     export ULTH_JSON_REPORT="${ULTH_REPORT_DIR}/scan_report.json"
     export ULTH_HTML_REPORT="${ULTH_REPORT_DIR}/scan_report.html"
     export ULTH_TEXT_REPORT="${ULTH_REPORT_DIR}/scan_report.txt"
     export ULTH_MARKDOWN_REPORT="${ULTH_REPORT_DIR}/scan_report.md"
     export ULTH_LOG_FILE="${ULTH_REPORT_DIR}/scan.log"
 
-    # Set up database files
+    # Set up database files (temporary)
     export ULTH_FINDINGS_DB="${ULTH_SCAN_TMPDIR}/data/findings.db"
     export ULTH_CACHE_PROCESSES="${ULTH_SCAN_TMPDIR}/cache/processes.txt"
     export ULTH_CACHE_NETWORK="${ULTH_SCAN_TMPDIR}/cache/network.txt"
@@ -136,6 +143,7 @@ setup_temp_directory() {
     : > "${ULTH_FINDINGS_DB}"
 
     debug "Temporary directory set up: ${ULTH_SCAN_TMPDIR}"
+    debug "Report directory set up: ${ULTH_REPORT_DIR}"
 }
 
 # ==============================================================================
