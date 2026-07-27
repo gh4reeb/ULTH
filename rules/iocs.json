@@ -1,0 +1,370 @@
+# ==============================================================================
+# ULTH IOC Rules Database
+# ==============================================================================
+# Format: JSON file containing rule definitions for all IOC detections
+# Each rule includes severity, confidence scoring, MITRE ATT&CK mappings, etc.
+
+{
+  "iocs": [
+    {
+      "id": "IOC-001",
+      "title": "Reverse Shell Detection",
+      "category": "Execution",
+      "severity": "High",
+      "description": "Process spawned with characteristics of a reverse shell",
+      "reason": "Interactive shell connected to remote host suggests attacker shell-based access",
+      "indicators": [
+        "Process: bash/sh/zsh spawned by non-interactive parent",
+        "Network: process has established outbound connection to non-standard port",
+        "Environment: bash history shows remote command patterns"
+      ],
+      "confidence_high": {
+        "requirements": [
+          "bash/sh spawned by web server or script",
+          "Established outbound connection to non-reserved port",
+          "stdin/stdout redirected to socket"
+        ],
+        "score": "Very High"
+      },
+      "confidence_low": {
+        "requirements": [
+          "Single regex match for nc -l or similar",
+          "No corroborating process or network evidence"
+        ],
+        "score": "Low"
+      },
+      "mitre_attack": [
+        "T1059",
+        "T1071"
+      ],
+      "recommendation": [
+        "Kill process immediately",
+        "Collect process memory dump",
+        "Review shell history and parent process",
+        "Analyze network connections to remote IP",
+        "Check for additional spawn shells"
+      ],
+      "references": [
+        "MITRE: https://attack.mitre.org/techniques/T1059/",
+        "OWASP: https://owasp.org/www-community/attacks/Reverse_Shell"
+      ]
+    },
+    {
+      "id": "IOC-002",
+      "title": "Web Shell Detection",
+      "category": "Persistence",
+      "severity": "Critical",
+      "description": "Possible web shell file detected in web directory",
+      "reason": "Attackers often upload shell scripts to web roots for persistent access",
+      "indicators": [
+        "File: PHP/ASP/JSP file in web root with suspicious functions",
+        "File: File with web server execute permissions and suspicious content",
+        "Network: Web process spawning unusual child processes"
+      ],
+      "confidence_high": {
+        "requirements": [
+          "Executable file in web root (/var/www, /srv, /html)",
+          "File contains eval, system, exec, passthru functions",
+          "File recently modified (not part of distribution)"
+        ],
+        "score": "High"
+      },
+      "confidence_medium": {
+        "requirements": [
+          "Suspicious filename in web root",
+          "Matches known web shell signatures"
+        ],
+        "score": "Medium"
+      },
+      "mitre_attack": [
+        "T1505.003",
+        "T1190"
+      ],
+      "recommendation": [
+        "Remove or quarantine the file immediately",
+        "Review web server access logs for execution",
+        "Check for other web shells in web directory",
+        "Verify web server isn't compromised",
+        "Review source code repository for file origin"
+      ],
+      "references": [
+        "MITRE: https://attack.mitre.org/techniques/T1505/003/",
+        "WebShells: https://github.com/BlackArch/webshells"
+      ]
+    },
+    {
+      "id": "IOC-003",
+      "title": "Suspicious Cron Job",
+      "category": "Persistence",
+      "severity": "High",
+      "description": "Non-standard cron job detected",
+      "reason": "Cron jobs are used to maintain persistence and execute commands periodically",
+      "indicators": [
+        "Cron entry: root cron job from non-admin user",
+        "Cron entry: References /tmp or unusual locations",
+        "Cron entry: Uses curl/wget to download and execute"
+      ],
+      "confidence_high": {
+        "requirements": [
+          "Cron job written by system account to root crontab",
+          "Command downloads and executes files",
+          "Schedule is obfuscated or uses @reboot"
+        ],
+        "score": "High"
+      },
+      "confidence_medium": {
+        "requirements": [
+          "Cron job references unusual locations",
+          "Cron job from unexpected user"
+        ],
+        "score": "Medium"
+      },
+      "mitre_attack": [
+        "T1053.006"
+      ],
+      "recommendation": [
+        "Remove the cron job immediately",
+        "Review all user crontabs",
+        "Check system cron directories",
+        "Verify no other persistence mechanisms"
+      ],
+      "references": [
+        "MITRE: https://attack.mitre.org/techniques/T1053/006/"
+      ]
+    },
+    {
+      "id": "IOC-004",
+      "title": "Suspicious systemd Service",
+      "category": "Persistence",
+      "severity": "High",
+      "description": "Unusual systemd service unit file detected",
+      "reason": "systemd services provide persistent execution and are commonly used for backdoors",
+      "indicators": [
+        "Service: Unit file with suspicious ExecStart command",
+        "Service: Recently modified service file",
+        "Service: Service references /tmp or suspicious binary"
+      ],
+      "confidence_high": {
+        "requirements": [
+          "Service file in /etc/systemd/system (not distribution default)",
+          "ExecStart references /tmp or web directory",
+          "Service has Type=simple and respawns on failure"
+        ],
+        "score": "High"
+      },
+      "mitre_attack": [
+        "T1543.002"
+      ],
+      "recommendation": [
+        "Stop and disable the service immediately",
+        "Remove the service unit file",
+        "Review systemctl daemon-reload changes",
+        "Check for other suspicious services"
+      ],
+      "references": [
+        "MITRE: https://attack.mitre.org/techniques/T1543/002/"
+      ]
+    },
+    {
+      "id": "IOC-005",
+      "title": "SSH Key Backdoor",
+      "category": "Persistence",
+      "severity": "Critical",
+      "description": "Unauthorized SSH public key in authorized_keys",
+      "reason": "SSH keys provide permanent authentication backdoor access",
+      "indicators": [
+        "SSH: Multiple authorized_keys entries for system accounts",
+        "SSH: Authorized keys from unknown IPs/accounts",
+        "SSH: Recently added key to root's authorized_keys"
+      ],
+      "confidence_high": {
+        "requirements": [
+          "SSH key in /root/.ssh/authorized_keys from unknown source",
+          "Multiple keys from same key",
+          "Key added outside normal provisioning"
+        ],
+        "score": "Very High"
+      },
+      "mitre_attack": [
+        "T1098.004"
+      ],
+      "recommendation": [
+        "Remove unauthorized keys immediately",
+        "Review all user .ssh directories",
+        "Check /etc/ssh/authorized_keys.d/ files",
+        "Rotate all SSH keys"
+      ],
+      "references": [
+        "MITRE: https://attack.mitre.org/techniques/T1098/004/"
+      ]
+    },
+    {
+      "id": "IOC-006",
+      "title": "Suspicious LD_PRELOAD",
+      "category": "Privilege Escalation",
+      "severity": "High",
+      "description": "LD_PRELOAD used in shell configuration or environment",
+      "reason": "LD_PRELOAD allows library injection to intercept system calls",
+      "indicators": [
+        "File: .bashrc/.zshrc contains LD_PRELOAD",
+        "File: /etc/ld.so.preload configured with suspicious library",
+        "Env: Active LD_PRELOAD variable in process environment"
+      ],
+      "confidence_high": {
+        "requirements": [
+          "LD_PRELOAD set in shell RC file",
+          "References library from /tmp or world-writable location"
+        ],
+        "score": "High"
+      },
+      "mitre_attack": [
+        "T1547.015"
+      ],
+      "recommendation": [
+        "Remove LD_PRELOAD from configuration files",
+        "Remove suspicious library files",
+        "Review all shell RC files for modifications",
+        "Restart affected processes"
+      ],
+      "references": [
+        "MITRE: https://attack.mitre.org/techniques/T1547/015/"
+      ]
+    },
+    {
+      "id": "IOC-007",
+      "title": "Kernel Module Anomaly",
+      "category": "Rootkit",
+      "severity": "Critical",
+      "description": "Unexpected or suspicious kernel module detected",
+      "reason": "Kernel modules provide root-level access and can hide from user-space detection",
+      "indicators": [
+        "Module: Not part of distribution",
+        "Module: From unusual path (/tmp, /var, /home)",
+        "Module: Recently loaded but not in config"
+      ],
+      "confidence_high": {
+        "requirements": [
+          "Module not in distribution",
+          "Module has no source file",
+          "Module has no signature or mismatched signature"
+        ],
+        "score": "Very High"
+      },
+      "mitre_attack": [
+        "T1547.006"
+      ],
+      "recommendation": [
+        "Remove the kernel module immediately",
+        "Investigate module source and purpose",
+        "Check for rootkit indicators",
+        "Consider forensic imaging before cleanup"
+      ],
+      "references": [
+        "MITRE: https://attack.mitre.org/techniques/T1547/006/"
+      ]
+    },
+    {
+      "id": "IOC-008",
+      "title": "Process Memory Manipulation",
+      "category": "Defense Evasion",
+      "severity": "High",
+      "description": "Process using memfd or other memory-only execution",
+      "reason": "Memory-only execution avoids disk artifacts and forensic recovery",
+      "indicators": [
+        "Process: memfd_create detected",
+        "Process: /memfd: pseudo-files",
+        "Process: Anonymous executable memory regions"
+      ],
+      "confidence_high": {
+        "requirements": [
+          "memfd_create syscall detected",
+          "Anonymous executable memory from non-standard location"
+        ],
+        "score": "High"
+      },
+      "mitre_attack": [
+        "T1631",
+        "T1564"
+      ],
+      "recommendation": [
+        "Terminate suspicious process",
+        "Collect memory dump for analysis",
+        "Review process parent and spawn history"
+      ],
+      "references": [
+        "MITRE: https://attack.mitre.org/techniques/T1631/"
+      ]
+    },
+    {
+      "id": "IOC-009",
+      "title": "Deleted Executable",
+      "category": "Execution",
+      "severity": "High",
+      "description": "Process running from deleted binary",
+      "reason": "Deleted executables are often used to hide malicious code from detection",
+      "indicators": [
+        "Process: File descriptor references deleted file",
+        "Process: Path contains (deleted) marker",
+        "Process: Executable not in standard locations"
+      ],
+      "confidence_high": {
+        "requirements": [
+          "Process executable deleted from disk",
+          "File descriptor still open",
+          "Binary not part of distribution"
+        ],
+        "score": "High"
+      },
+      "mitre_attack": [
+        "T1036.003"
+      ],
+      "recommendation": [
+        "Collect memory dump of the process",
+        "Kill the suspicious process",
+        "Review process parent and spawn chain"
+      ],
+      "references": [
+        "MITRE: https://attack.mitre.org/techniques/T1036/003/"
+      ]
+    },
+    {
+      "id": "IOC-010",
+      "title": "Unusual User Account",
+      "category": "Persistence",
+      "severity": "Medium",
+      "description": "Non-standard user account detected",
+      "reason": "Attackers create accounts for persistent access or privilege escalation",
+      "indicators": [
+        "User: UID 0 with shell access (other than root)",
+        "User: Recently added with no home directory",
+        "User: Name similar to system accounts but slightly different"
+      ],
+      "confidence_high": {
+        "requirements": [
+          "UID 0 assigned to non-root account",
+          "Account created outside package management",
+          "Account has SSH access"
+        ],
+        "score": "High"
+      },
+      "mitre_attack": [
+        "T1136.001"
+      ],
+      "recommendation": [
+        "Review account purpose and authorization",
+        "Check user sudoers configuration",
+        "Review user SSH keys",
+        "Check user's shell history"
+      ],
+      "references": [
+        "MITRE: https://attack.mitre.org/techniques/T1136/001/"
+      ]
+    }
+  ],
+  "metadata": {
+    "version": "1.0.0",
+    "updated": "2024-01-15",
+    "total_rules": 10,
+    "description": "ULTH IOC Detection Rules with confidence scoring and MITRE ATT&CK mapping"
+  }
+}
